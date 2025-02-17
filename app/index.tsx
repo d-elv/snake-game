@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 import {
-  Alert,
   TouchableOpacity,
   Dimensions,
   Image,
@@ -24,11 +23,11 @@ function createGrid(rows: number, cols: number, value: number) {
 }
 
 type SnakeHead = {
-  playerLocation: number[][];
+  playerLocations: number[][];
   playerDirection: string;
 };
 
-function SnakeHead({ playerLocation, playerDirection }: SnakeHead) {
+function SnakeHead({ playerLocations, playerDirection }: SnakeHead) {
   const rotation = playerDirection || "right";
 
   function getRotation() {
@@ -92,7 +91,7 @@ function DisplayGrid({
           style={[gridStyles.cell, gridStyles.snakeHead]}
         >
           <SnakeHead
-            playerLocation={playerLocations}
+            playerLocations={playerLocations}
             playerDirection={playerDirection}
           />
         </View>
@@ -141,41 +140,6 @@ function DisplayGrid({
   );
 }
 
-function ArrowKeys() {
-  return (
-    <View style={arrowStyles.container}>
-      <View style={arrowStyles.topRow}>
-        <TouchableOpacity
-          style={arrowStyles.button}
-          onPress={() => Alert.alert("Up button pressed")}
-        >
-          <View style={arrowStyles.upArrow} />
-        </TouchableOpacity>
-      </View>
-      <View style={arrowStyles.bottomRow}>
-        <TouchableOpacity
-          style={arrowStyles.button}
-          onPress={() => Alert.alert("Left button pressed")}
-        >
-          <View style={arrowStyles.leftArrow} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={arrowStyles.button}
-          onPress={() => Alert.alert("Down button pressed")}
-        >
-          <View style={arrowStyles.downArrow} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={arrowStyles.button}
-          onPress={() => Alert.alert("Right button pressed")}
-        >
-          <View style={arrowStyles.rightArrow} />
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
 function getRandomInt(min: number, max: number) {
   return Math.floor(Math.random() * (max - min) + min);
 }
@@ -192,30 +156,33 @@ function generatePlayerStart(GRID: number[][]): number[][] {
 
 function generatePickup(
   GRID: number[][],
-  playerLocation: number[][]
+  playerLocations: number[][]
 ): number[] {
   function createPickup(attempts = 0): number[] {
     if (attempts > 10) {
       throw new Error("Conflicting pickups generated over 10 times");
     }
-    const pickups: number[] = [];
 
-    while (pickups.length < 1) {
-      const newPickup = [
-        getRandomInt(0, GRID.length - 1),
-        getRandomInt(0, GRID[0].length - 1),
-      ];
+    const newPickup = [
+      getRandomInt(0, GRID.length - 1),
+      getRandomInt(0, GRID[0].length - 1),
+    ];
 
-      pickups.push(newPickup);
-    }
-    const hasConflict = playerLocation.filter((player) =>
-      pickups.some((pickup) =>
-        player.every((number, index) => number === pickup[index])
-      )
+    const hasConflict = playerLocations.filter((player) =>
+      player.every((number, index) => number === newPickup[index])
     );
-    return hasConflict.length ? createPickup(attempts + 1) : pickups;
+    return hasConflict.length ? createPickup(attempts + 1) : newPickup;
   }
   return createPickup();
+}
+
+function extendSnake(
+  playerLocations: number[][],
+  previousLastSegment: number[]
+) {
+  const playerCopy = [...playerLocations];
+  playerCopy.push(previousLastSegment);
+  return playerCopy;
 }
 
 export default function HomeScreen() {
@@ -231,11 +198,356 @@ export default function HomeScreen() {
     generatePickup(GRID, playerLocations)
   );
   const [playerDirection, setPlayerDirection] = useState<string>("");
+  const inputQueue = useRef<string[]>([]);
+  const isProcessingMove = useRef(false);
+  const lastInputTime = useRef(Date.now());
   const [isGameOver, setIsGameOver] = useState(false);
-  const nextDirection = useRef("");
   const [score, setScore] = useState(0);
   const [highScore, setHighScore] = useState(0);
   const maxScore = GRID.length * GRID[0].length * 50;
+
+  const invalidMoves = {
+    up: "down",
+    left: "right",
+    right: "left",
+    down: "up",
+  };
+
+  function movePlayer(previousLocation: number[][], instruction: string) {
+    let locationCopy: number[][] = [...previousLocation];
+    let snakeLength: number = locationCopy.length;
+
+    function rotateSnakeArray(locationCopy: number[][]) {
+      let row = snakeLength - 1;
+
+      while (row > 0) {
+        const previousSegment = locationCopy[row - 1].slice();
+        locationCopy[row] = previousSegment;
+        row--;
+      }
+      switch (instruction) {
+        case "up":
+          locationCopy[0][0] = locationCopy[0][0] - 1;
+          break;
+        case "right":
+          locationCopy[0][1] = locationCopy[0][1] + 1;
+          break;
+        case "down":
+          locationCopy[0][0] = locationCopy[0][0] + 1;
+          break;
+        case "left":
+          locationCopy[0][1] = locationCopy[0][1] - 1;
+          break;
+      }
+    }
+    rotateSnakeArray(locationCopy);
+    return locationCopy;
+  }
+
+  function checkForPickup(
+    newLocations: number[][],
+    pickupLocation: number[],
+    previousLocations: number[][]
+  ) {
+    const playerPickupOverlap = newLocations.some((player) =>
+      player.every((number, index) => number === pickupLocation[index])
+    );
+    if (!playerPickupOverlap) return;
+
+    const previousLastPosition =
+      previousLocations[previousLocations.length - 1];
+    const newPlayerLocations = extendSnake(newLocations, previousLastPosition);
+
+    setPickupLocation(generatePickup(GRID, newPlayerLocations));
+    setScore(() => score + 50);
+    setPlayerLocations(newPlayerLocations);
+  }
+
+  function boundaryOrSnakeCheck(
+    playerLocation: number[][],
+    playerDirection: string
+  ): boolean {
+    const snakeOverlap = playerLocation.filter(
+      (segment) =>
+        segment[0] === playerLocation[0][0] &&
+        segment[1] === playerLocation[0][1]
+    );
+
+    if (snakeOverlap.length > 1) {
+      // Snake crossed over itself - game over
+      return true;
+    }
+    switch (playerDirection) {
+      case "up":
+        if (playerLocation[0][0] - 1 === -1) {
+          return true;
+        }
+        break;
+      case "right":
+        if (playerLocation[0][1] + 1 === GRID[0].length) {
+          return true;
+        }
+        break;
+      case "down":
+        if (playerLocation[0][0] + 1 === GRID.length) {
+          return true;
+        }
+        break;
+      case "left":
+        if (playerLocation[0][1] - 1 === -1) {
+          return true;
+        }
+        break;
+    }
+    return false;
+  }
+
+  // useEffect(() => {
+  //   function getHighScore<T>(key: string): T | null {
+  //     const item = localStorage.getItem(key);
+  //     return item ? (JSON.parse(item) as T) : null;
+  //   }
+  //   const storedHighScore = getHighScore("High Score");
+  //   if (storedHighScore) {
+  //     setHighScore(Number(storedHighScore));
+  //   }
+  // }, []);
+
+  function handleDirectionChange(newDirection: string) {
+    if (isGameOver) return;
+
+    const now = Date.now();
+    if (now - lastInputTime.current < 25) {
+      return;
+    }
+    lastInputTime.current = now;
+
+    const currentDirection = playerDirection || inputQueue.current[0];
+
+    if (
+      invalidMoves[newDirection as keyof typeof invalidMoves] ===
+      currentDirection
+    ) {
+      return;
+    }
+
+    if (inputQueue.current.length > 2) {
+      inputQueue.current = [];
+    }
+    inputQueue.current.push(newDirection);
+  }
+
+  useEffect(() => {
+    if (isGameOver) return;
+
+    let lastMoveTime = Date.now();
+
+    const gameLoop = setInterval(() => {
+      const currentTime = Date.now();
+      if (currentTime - lastMoveTime < 350) {
+        return;
+      }
+
+      if (isProcessingMove.current) return;
+      isProcessingMove.current = true;
+
+      try {
+        if (inputQueue.current.length > 0) {
+          const nextDirection = inputQueue.current[0];
+
+          const boundaryOrSnakeImpact = boundaryOrSnakeCheck(
+            playerLocations,
+            nextDirection
+          );
+
+          if (boundaryOrSnakeImpact) {
+            setHighScore(score > highScore ? score : highScore);
+            setIsGameOver(true);
+            return;
+          }
+
+          const newLocations = movePlayer(playerLocations, nextDirection);
+          setPlayerDirection(nextDirection);
+          setPlayerLocations(newLocations);
+          checkForPickup(newLocations, pickupLocation, playerLocations);
+
+          inputQueue.current.shift();
+        } else if (playerDirection) {
+          const boundaryOrSnakeImpact = boundaryOrSnakeCheck(
+            playerLocations,
+            playerDirection
+          );
+
+          if (boundaryOrSnakeImpact) {
+            setHighScore(score > highScore ? score : highScore);
+            setIsGameOver(true);
+            return;
+          }
+
+          const newLocations = movePlayer(playerLocations, playerDirection);
+          setPlayerLocations(newLocations);
+          checkForPickup(newLocations, pickupLocation, playerLocations);
+        }
+
+        lastMoveTime = currentTime;
+      } finally {
+        isProcessingMove.current = false;
+      }
+    }, 50);
+
+    return () => {
+      clearInterval(gameLoop);
+    };
+  }, [
+    playerLocations,
+    pickupLocation,
+    playerDirection,
+    isGameOver,
+    score,
+    highScore,
+  ]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      const invalidMoves = {
+        up: "down",
+        right: "left",
+        down: "up",
+        left: "right",
+      };
+
+      let newDirection = "";
+      switch (event.key) {
+        case "ArrowUp":
+          newDirection = "up";
+          break;
+        case "ArrowRight":
+          newDirection = "right";
+          break;
+        case "ArrowDown":
+          newDirection = "down";
+          break;
+        case "ArrowLeft":
+          newDirection = "left";
+          break;
+        default:
+          return;
+      }
+
+      // Disallows moving in the opposite direction
+      if (
+        invalidMoves[newDirection as keyof typeof invalidMoves] ===
+        playerDirection
+      ) {
+        return;
+      }
+
+      // if (!playerDirection) {
+      //   setPlayerDirection(newDirection);
+      // } else {
+      //   nextDirection.current = newDirection;
+      // }
+    }
+
+    // window.addEventListener("keydown", handleKeyDown);
+    // return () => {
+    //   window.removeEventListener("keydown", handleKeyDown);
+    // };
+  }, [playerDirection]);
+
+  function ArrowKeys() {
+    const [activeButton, setActiveButton] = useState<string | null>(null);
+    function handleButtonPress(direction: string) {
+      let newDirection = "";
+      switch (direction) {
+        case "ArrowUp":
+          newDirection = "up";
+          break;
+        case "ArrowRight":
+          newDirection = "right";
+          break;
+        case "ArrowDown":
+          newDirection = "down";
+          break;
+        case "ArrowLeft":
+          newDirection = "left";
+          break;
+        default:
+          return;
+      }
+
+      handleDirectionChange(newDirection);
+    }
+
+    return (
+      <View style={arrowStyles.container}>
+        <View style={arrowStyles.topRow}>
+          <TouchableOpacity
+            style={[
+              arrowStyles.button,
+              activeButton === "ArrowUp" && arrowStyles.activeButton,
+            ]}
+            onPressIn={() => {
+              handleButtonPress("ArrowUp");
+              setActiveButton("ArrowUp");
+            }}
+            onPressOut={() => setActiveButton(null)}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+          >
+            <View style={arrowStyles.upArrow} />
+          </TouchableOpacity>
+        </View>
+        <View style={arrowStyles.bottomRow}>
+          <TouchableOpacity
+            style={[
+              arrowStyles.button,
+              activeButton === "ArrowLeft" && arrowStyles.activeButton,
+            ]}
+            onPressIn={() => {
+              handleButtonPress("ArrowLeft");
+              setActiveButton("ArrowLeft");
+            }}
+            onPressOut={() => setActiveButton(null)}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+          >
+            <View style={arrowStyles.leftArrow} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              arrowStyles.button,
+              activeButton === "ArrowDown" && arrowStyles.activeButton,
+            ]}
+            onPressIn={() => {
+              handleButtonPress("ArrowDown");
+              setActiveButton("ArrowDown");
+            }}
+            onPressOut={() => setActiveButton(null)}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+          >
+            <View style={arrowStyles.downArrow} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              arrowStyles.button,
+              activeButton === "ArrowRight" && arrowStyles.activeButton,
+            ]}
+            onPressIn={() => {
+              handleButtonPress("ArrowRight");
+              setActiveButton("ArrowRight");
+            }}
+            onPressOut={() => setActiveButton(null)}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+          >
+            <View style={arrowStyles.rightArrow} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -250,6 +562,7 @@ export default function HomeScreen() {
           playerDirection={playerDirection}
           GRID={GRID}
         />
+        {isGameOver && <Text style={styles.gameOverText}>Game Over</Text>}
       </View>
       <ArrowKeys />
     </View>
@@ -264,15 +577,21 @@ const arrowStyles = StyleSheet.create({
     marginBottom: "10%",
   },
   button: {
-    backgroundColor: "rgba(30, 189, 50, 0.8)",
+    backgroundColor: "rgba(30, 189, 50, 0.9)",
     flex: 1,
     maxWidth: "33%",
     alignItems: "center",
-    padding: 20,
-    margin: 2,
+    justifyContent: "center",
+    padding: 25,
+    margin: 4,
     borderWidth: 1.25,
-    borderRadius: 4,
+    borderRadius: 8,
     borderColor: "#000000",
+    transform: [{ scale: 1 }],
+  },
+  activeButton: {
+    backgroundColor: "rgba(30, 189, 50, 0.8)",
+    transform: [{ scale: 1.1 }],
   },
   upArrow: {
     borderWidth: 1,
@@ -322,7 +641,6 @@ const gridStyles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "#fcd34d",
     backgroundColor: "#bae6fd",
-    // maxWidth: Dimensions.get("window").width,
   },
   row: {
     flexDirection: "row",
@@ -365,6 +683,12 @@ const styles = StyleSheet.create({
     fontSize: 42,
     fontWeight: "bold",
     textAlign: "center",
+  },
+  gameOverText: {
+    fontSize: 42,
+    fontWeight: "bold",
+    textAlign: "center",
+    color: "red",
   },
   grid: {
     display: "flex",
