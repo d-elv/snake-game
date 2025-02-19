@@ -188,6 +188,14 @@ function extendSnake(
   return playerCopy;
 }
 
+function getInitialGameSpeed() {
+  if (Platform.OS === "web") {
+    const storedSpeed = localStorage.getItem("Game_Speed");
+    return storedSpeed ? Number(JSON.parse(storedSpeed)) : 350;
+  }
+  return 350;
+}
+
 export default function HomeScreen() {
   const GRID = createGrid(
     GRID_SIZE_OPTIONS.medium - 2,
@@ -209,7 +217,7 @@ export default function HomeScreen() {
   const [score, setScore] = useState(0);
   const [highScore, setHighScore] = useState(0);
   const maxScore = GRID.length * GRID[0].length * 50;
-  const [gameInterval, setGameInterval] = useState(350);
+  const [gameSpeed, setGameSpeed] = useState(getInitialGameSpeed);
 
   const invalidMoves = {
     up: "down",
@@ -370,7 +378,7 @@ export default function HomeScreen() {
 
     const gameLoop = setInterval(() => {
       const currentTime = Date.now();
-      if (currentTime - lastMoveTime < gameInterval) {
+      if (currentTime - lastMoveTime < gameSpeed) {
         return;
       }
 
@@ -600,25 +608,119 @@ export default function HomeScreen() {
     }
   }
 
+  useEffect(() => {
+    async function storeGameSpeed<T>(key: string, value: T): Promise<void> {
+      if (Platform.OS === "web") {
+        localStorage.setItem(key, JSON.stringify(value));
+      } else {
+        await SecureStore.setItemAsync(key, JSON.stringify(value));
+      }
+    }
+    if (gameSpeed) {
+      storeGameSpeed("Game_Speed", gameSpeed);
+    }
+  }, [gameSpeed]);
+
+  useEffect(() => {
+    async function getGameSpeed() {
+      async function getGameSpeedFromMemory<T>(key: string): Promise<T | null> {
+        if (Platform.OS === "web") {
+          const item = localStorage.getItem(key);
+          return item ? (JSON.parse(item) as T) : null;
+        }
+        return null;
+      }
+      const storedGameSpeed = await getGameSpeedFromMemory("Game_Speed");
+      if (storedGameSpeed && Platform.OS !== "web") {
+        setGameSpeed(Number(storedGameSpeed));
+      }
+    }
+    if (Platform.OS !== "web") {
+      getGameSpeed();
+    }
+  }, []);
+
+  function resetGame() {
+    setPlayerLocations(generatePlayerStart(GRID));
+    setPickupLocation(generatePickup(GRID, playerLocations));
+    setPlayerDirection("");
+    setScore(0);
+    setIsGameOver(false);
+  }
+
   return (
     <View style={styles.container}>
       {showSettings ? (
-        <View style={modalStyles.container}>
-          <Text style={modalStyles.header}>Settings</Text>
-          <Text style={modalStyles.subHeader}>Set your Speed</Text>
-          <View style={modalStyles.modal}>
-            <SpeedButton onPress={() => setGameInterval(450)} speed={"Slow"} />
-            <SpeedButton
-              onPress={() => setGameInterval(300)}
-              speed={"Medium"}
-            />
-            <SpeedButton onPress={() => setGameInterval(200)} speed={"Fast"} />
+        <View style={modalStyles.wrapperOn}>
+          <View style={modalStyles.container}>
+            <View style={modalStyles.headerContainer}>
+              <Text style={modalStyles.header}>Settings</Text>
+              <TouchableOpacity
+                onPress={() => setShowSettings(false)}
+                hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
+                style={modalStyles.closeButton}
+              >
+                <Text style={modalStyles.closeButtonText}>X</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={modalStyles.speedContainer}>
+              <Text style={modalStyles.subHeader}>Set snake speed</Text>
+              <View style={modalStyles.speedButtonContainer}>
+                <SpeedButton onPress={() => setGameSpeed(450)} speed={"Slow"} />
+                <SpeedButton
+                  onPress={() => setGameSpeed(300)}
+                  speed={"Medium"}
+                />
+                <SpeedButton onPress={() => setGameSpeed(200)} speed={"Fast"} />
+              </View>
+              <Text style={modalStyles.label}>
+                Current game speed: {intervalToText(gameSpeed)}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => resetGame()}
+              style={styles.buttonResetContainer}
+            >
+              <Text style={styles.resetText}>Reset Game</Text>
+            </TouchableOpacity>
           </View>
-          <Text style={modalStyles.label}>
-            Current game speed: {intervalToText(gameInterval)}
-          </Text>
         </View>
-      ) : null}
+      ) : (
+        <View style={modalStyles.wrapperOff}>
+          <View style={modalStyles.container}>
+            <View style={modalStyles.headerContainer}>
+              <Text style={modalStyles.header}>Settings</Text>
+              <TouchableOpacity
+                onPress={() => setShowSettings(false)}
+                hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
+                style={modalStyles.closeButton}
+              >
+                <Text style={modalStyles.closeButtonText}>X</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={modalStyles.speedContainer}>
+              <Text style={modalStyles.subHeader}>Set snake speed</Text>
+              <View style={modalStyles.speedButtonContainer}>
+                <SpeedButton onPress={() => setGameSpeed(450)} speed={"Slow"} />
+                <SpeedButton
+                  onPress={() => setGameSpeed(300)}
+                  speed={"Medium"}
+                />
+                <SpeedButton onPress={() => setGameSpeed(200)} speed={"Fast"} />
+              </View>
+              <Text style={modalStyles.label}>
+                Current game speed: {intervalToText(gameSpeed)}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => resetGame()}
+              style={styles.buttonResetContainer}
+            >
+              <Text style={styles.resetText}>Reset Game</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
       <View style={styles.headerContainer}>
         <Text style={styles.header}>Score: {score}</Text>
         <TouchableOpacity
