@@ -1,13 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import {
   TouchableOpacity,
-  Dimensions,
   Image,
   StyleSheet,
   Text,
   View,
   Platform,
-  Button,
+  StyleProp,
+  ViewStyle,
+  Animated,
 } from "react-native";
 import Snake_Head_V1 from "@/assets/images/Snake_Head_V1.png";
 import * as SecureStore from "expo-secure-store";
@@ -225,6 +226,14 @@ export default function HomeScreen() {
     right: "left",
     down: "up",
   };
+
+  function resetGame() {
+    setPlayerLocations(generatePlayerStart(GRID));
+    setPickupLocation(generatePickup(GRID, playerLocations));
+    setPlayerDirection("");
+    setScore(0);
+    setIsGameOver(false);
+  }
 
   function movePlayer(previousLocation: number[][], instruction: string) {
     let locationCopy: number[][] = [...previousLocation];
@@ -640,86 +649,48 @@ export default function HomeScreen() {
     }
   }, []);
 
-  function resetGame() {
-    setPlayerLocations(generatePlayerStart(GRID));
-    setPickupLocation(generatePickup(GRID, playerLocations));
-    setPlayerDirection("");
-    setScore(0);
-    setIsGameOver(false);
+  function MenuModal({ wrapperStyle }: { wrapperStyle: StyleProp<ViewStyle> }) {
+    return (
+      <View style={wrapperStyle}>
+        <View style={modalStyles.container}>
+          <View style={modalStyles.headerContainer}>
+            <Text style={modalStyles.header}>Settings</Text>
+            <TouchableOpacity
+              onPress={() => setShowSettings(false)}
+              hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
+              style={modalStyles.closeButton}
+            >
+              <Text style={modalStyles.closeButtonText}>X</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={modalStyles.speedContainer}>
+            <Text style={modalStyles.subHeader}>Set snake speed</Text>
+            <View style={modalStyles.speedButtonContainer}>
+              <SpeedButton onPress={() => setGameSpeed(450)} speed={"Slow"} />
+              <SpeedButton onPress={() => setGameSpeed(300)} speed={"Medium"} />
+              <SpeedButton onPress={() => setGameSpeed(200)} speed={"Fast"} />
+            </View>
+            <Text style={modalStyles.label}>
+              Current game speed: {intervalToText(gameSpeed)}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => resetGame()}
+            style={styles.buttonResetContainer}
+          >
+            <Text style={styles.resetText}>Reset Game</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
   }
 
   return (
     <View style={styles.container}>
       {showSettings ? (
-        <View style={modalStyles.wrapperOn}>
-          <View style={modalStyles.container}>
-            <View style={modalStyles.headerContainer}>
-              <Text style={modalStyles.header}>Settings</Text>
-              <TouchableOpacity
-                onPress={() => setShowSettings(false)}
-                hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
-                style={modalStyles.closeButton}
-              >
-                <Text style={modalStyles.closeButtonText}>X</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={modalStyles.speedContainer}>
-              <Text style={modalStyles.subHeader}>Set snake speed</Text>
-              <View style={modalStyles.speedButtonContainer}>
-                <SpeedButton onPress={() => setGameSpeed(450)} speed={"Slow"} />
-                <SpeedButton
-                  onPress={() => setGameSpeed(300)}
-                  speed={"Medium"}
-                />
-                <SpeedButton onPress={() => setGameSpeed(200)} speed={"Fast"} />
-              </View>
-              <Text style={modalStyles.label}>
-                Current game speed: {intervalToText(gameSpeed)}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => resetGame()}
-              style={styles.buttonResetContainer}
-            >
-              <Text style={styles.resetText}>Reset Game</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <MenuModal wrapperStyle={modalStyles.wrapperOn} />
       ) : (
-        <View style={modalStyles.wrapperOff}>
-          <View style={modalStyles.container}>
-            <View style={modalStyles.headerContainer}>
-              <Text style={modalStyles.header}>Settings</Text>
-              <TouchableOpacity
-                onPress={() => setShowSettings(false)}
-                hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
-                style={modalStyles.closeButton}
-              >
-                <Text style={modalStyles.closeButtonText}>X</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={modalStyles.speedContainer}>
-              <Text style={modalStyles.subHeader}>Set snake speed</Text>
-              <View style={modalStyles.speedButtonContainer}>
-                <SpeedButton onPress={() => setGameSpeed(450)} speed={"Slow"} />
-                <SpeedButton
-                  onPress={() => setGameSpeed(300)}
-                  speed={"Medium"}
-                />
-                <SpeedButton onPress={() => setGameSpeed(200)} speed={"Fast"} />
-              </View>
-              <Text style={modalStyles.label}>
-                Current game speed: {intervalToText(gameSpeed)}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => resetGame()}
-              style={styles.buttonResetContainer}
-            >
-              <Text style={styles.resetText}>Reset Game</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <MenuModal wrapperStyle={modalStyles.wrapperOff} />
       )}
       <View style={styles.headerContainer}>
         <Text style={styles.header}>Score: {score}</Text>
