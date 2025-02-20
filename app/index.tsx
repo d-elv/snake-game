@@ -9,8 +9,11 @@ import {
   StyleProp,
   ViewStyle,
   Animated,
+  Dimensions,
+  Easing,
 } from "react-native";
-import Snake_Head_V1 from "@/assets/images/Snake_Head_V1.png";
+import Snake_Head_V2 from "@/assets/images/Snake_Head_V2.svg";
+import PickupAppleRedV1 from "@/assets/images/Pickup_Apple_Red_V1.svg";
 import * as SecureStore from "expo-secure-store";
 import { arrowStyles, gridStyles, modalStyles, styles } from "./styles";
 
@@ -26,12 +29,7 @@ function createGrid(rows: number, cols: number, value: number) {
   );
 }
 
-type SnakeHead = {
-  playerLocations: number[][];
-  playerDirection: string;
-};
-
-function SnakeHead({ playerLocations, playerDirection }: SnakeHead) {
+function SnakeHead({ playerDirection }: { playerDirection: string }) {
   const rotation = playerDirection || "right";
 
   function getRotation() {
@@ -51,25 +49,42 @@ function SnakeHead({ playerLocations, playerDirection }: SnakeHead) {
   return (
     <View
       style={[
-        snakeHeadStyles.container,
+        gridStyles.snakeHead,
         {
           transform: [{ rotate: getRotation() }],
         },
       ]}
     >
-      <Image src={Snake_Head_V1} alt="Head of the player's snake character" />
+      <Snake_Head_V2 width={25} height={25} />
+      {/* <Image
+        // source={Snake_Head_V2}
+        style={{
+          width: 25,
+          height: 25,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      /> */}
     </View>
   );
 }
 
-const snakeHeadStyles = StyleSheet.create({
-  container: {
-    width: "100%",
-    height: "100%",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-});
+function Pickup() {
+  return (
+    <View>
+      <PickupAppleRedV1 width={25} height={25} />
+      {/* <Image
+        source={"../assets/images/Pickup_Apple_Red_V1.svg"}
+        style={{
+          width: 25,
+          height: 25,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      /> */}
+    </View>
+  );
+}
 
 type DisplayGrid = {
   playerLocations: number[][];
@@ -90,14 +105,8 @@ function DisplayGrid({
       colIndex === playerLocations[0][1]
     ) {
       return (
-        <View
-          key={`${rowIndex}-${colIndex}`}
-          style={[gridStyles.cell, gridStyles.snakeHead]}
-        >
-          <SnakeHead
-            playerLocations={playerLocations}
-            playerDirection={playerDirection}
-          />
+        <View key={`${rowIndex}-${colIndex}`} style={gridStyles.cell}>
+          <SnakeHead playerDirection={playerDirection} />
         </View>
       );
     }
@@ -119,11 +128,8 @@ function DisplayGrid({
     // Matches pickup location
     if (pickupLocation[0] === rowIndex && pickupLocation[1] === colIndex) {
       return (
-        <View
-          key={`${rowIndex}-${colIndex}`}
-          style={[gridStyles.cell, gridStyles.pickup]}
-        >
-          <Text style={gridStyles.pickupText}>P</Text>
+        <View key={`${rowIndex}-${colIndex}`} style={gridStyles.cell}>
+          <Pickup />
         </View>
       );
     }
@@ -649,14 +655,71 @@ export default function HomeScreen() {
     }
   }, []);
 
-  function MenuModal({ wrapperStyle }: { wrapperStyle: StyleProp<ViewStyle> }) {
+  const moveAnimation = useRef(
+    new Animated.Value(Dimensions.get("window").height)
+  ).current;
+
+  const moveIn = () => {
+    Animated.timing(moveAnimation, {
+      toValue: 0,
+      duration: 300,
+      useNativeDriver: true,
+      easing: Easing.ease,
+    }).start();
+  };
+
+  const moveOut = () => {
+    Animated.timing(moveAnimation, {
+      toValue: Dimensions.get("window").height,
+      duration: 300,
+      useNativeDriver: true,
+      easing: Easing.ease,
+    }).start();
+  };
+
+  function ResetButton({
+    resetGame,
+    message,
+  }: {
+    resetGame: () => void;
+    message: string;
+  }) {
+    return (
+      <TouchableOpacity
+        onPress={() => resetGame()}
+        style={styles.buttonResetContainer}
+      >
+        <Text style={styles.resetText}>{message}</Text>
+      </TouchableOpacity>
+    );
+  }
+
+  function MenuModal({
+    wrapperStyle,
+    moveOut,
+  }: {
+    wrapperStyle: StyleProp<ViewStyle>;
+    moveOut: () => void;
+  }) {
     return (
       <View style={wrapperStyle}>
-        <View style={modalStyles.container}>
+        <Animated.View
+          style={[
+            modalStyles.container,
+            {
+              transform: [{ translateY: moveAnimation }],
+            },
+          ]}
+        >
           <View style={modalStyles.headerContainer}>
             <Text style={modalStyles.header}>Settings</Text>
             <TouchableOpacity
-              onPress={() => setShowSettings(false)}
+              onPress={() => {
+                moveOut();
+                setTimeout(() => {
+                  setShowSettings(false), 300;
+                });
+              }}
               hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
               style={modalStyles.closeButton}
             >
@@ -674,30 +737,29 @@ export default function HomeScreen() {
               Current game speed: {intervalToText(gameSpeed)}
             </Text>
           </View>
-          <TouchableOpacity
-            onPress={() => resetGame()}
-            style={styles.buttonResetContainer}
-          >
-            <Text style={styles.resetText}>Reset Game</Text>
-          </TouchableOpacity>
-        </View>
+          <ResetButton resetGame={resetGame} message={"Reset Game"} />
+        </Animated.View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {showSettings ? (
-        <MenuModal wrapperStyle={modalStyles.wrapperOn} />
-      ) : (
-        <MenuModal wrapperStyle={modalStyles.wrapperOff} />
-      )}
+      <MenuModal
+        wrapperStyle={
+          showSettings ? modalStyles.wrapperOn : modalStyles.wrapperOff
+        }
+        moveOut={moveOut}
+      />
       <View style={styles.headerContainer}>
         <Text style={styles.header}>Score: {score}</Text>
         <TouchableOpacity
           style={styles.button}
           activeOpacity={0.7}
-          onPress={() => setShowSettings(!showSettings)}
+          onPress={() => {
+            moveIn();
+            setShowSettings(!showSettings);
+          }}
         >
           <Text style={styles.buttonText}>⚙︎</Text>
         </TouchableOpacity>
@@ -710,7 +772,12 @@ export default function HomeScreen() {
           playerDirection={playerDirection}
           GRID={GRID}
         />
-        {isGameOver && <Text style={styles.gameOverText}>Game Over</Text>}
+        {isGameOver && (
+          <View style={styles.gameOverContainer}>
+            <Text style={styles.gameOverText}>Game Over</Text>
+            <ResetButton resetGame={resetGame} message={"Try again?"} />
+          </View>
+        )}
       </View>
       <ArrowKeys />
     </View>

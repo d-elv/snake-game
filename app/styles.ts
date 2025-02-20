@@ -32,6 +32,7 @@ export const styles = StyleSheet.create({
   buttonResetContainer: {
     marginTop: "auto",
     marginBottom: "5%",
+    marginHorizontal: "auto",
     width: "80%",
     justifyContent: "center",
     alignItems: "center",
@@ -47,6 +48,10 @@ export const styles = StyleSheet.create({
     color: "white",
     textAlignVertical: "center",
     textAlign: "center",
+  },
+  gameOverContainer: {
+    justifyContent: "center",
+    alignItems: "center",
   },
   gameOverText: {
     fontSize: 42,
@@ -70,21 +75,17 @@ export const modalStyles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     zIndex: 1,
-    transform: [{ translateY: 0 }],
-    transitionDuration: "0.3s",
-    transitionTimingFunction: "ease-in-out",
   },
   wrapperOff: {
     position: "absolute",
-    transform: [{ translateY: Dimensions.get("window").height * 2 }],
-    transitionTimingFunction: "ease-in-out",
-    transitionDuration: "0.3s",
+    top: 0,
     left: 0,
     right: 0,
     bottom: 0,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 1,
+    pointerEvents: "none",
   },
   container: {
     position: "relative",
@@ -243,11 +244,13 @@ export const gridStyles = StyleSheet.create({
   },
   snakeBody: {
     backgroundColor: "#22c55e",
-    borderRadius: 6,
+    borderRadius: 10,
   },
   snakeHead: {
-    backgroundColor: "#22aa5e",
-    borderRadius: 10,
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
   },
   pickup: {
     backgroundColor: "#db2777",
