@@ -1,6 +1,5 @@
 import { Dimensions, StyleSheet } from "react-native";
-
-const CELL_SIZE = 25;
+import { CELL_SIZE } from "@/constants/contants";
 
 export const styles = StyleSheet.create({
   container: {

@@ -16,12 +16,8 @@ import Snake_Head_V2 from "@/assets/images/Snake_Head_V2.svg";
 import PickupAppleRedV1 from "@/assets/images/Pickup_Apple_Red_V1.svg";
 import * as SecureStore from "expo-secure-store";
 import { arrowStyles, gridStyles, modalStyles, styles } from "./styles";
-
-const GRID_SIZE_OPTIONS = {
-  small: 8,
-  medium: 10,
-  large: 16,
-};
+import { GRID_SIZE_OPTIONS } from "@/constants/contants";
+import getRandomInt from "@/utils/getRandomInt";
 
 function createGrid(rows: number, cols: number, value: number) {
   return Array.from({ length: rows }, () =>
@@ -85,7 +81,12 @@ function DisplayGrid({
       rowIndex === playerLocations[0][0] &&
       colIndex === playerLocations[0][1]
     ) {
-      return <SnakeHead playerDirection={playerDirection} />;
+      return (
+        <SnakeHead
+          key={`${rowIndex}-${colIndex}`}
+          playerDirection={playerDirection}
+        />
+      );
     }
 
     // Matches body of snake (playerLocations that aren't the head)
@@ -125,10 +126,6 @@ function DisplayGrid({
       </View>
     </View>
   );
-}
-
-function getRandomInt(min: number, max: number) {
-  return Math.floor(Math.random() * (max - min) + min);
 }
 
 function generatePlayerStart(GRID: number[][]): number[][] {
