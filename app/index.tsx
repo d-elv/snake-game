@@ -1,23 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  TouchableOpacity,
-  Image,
-  StyleSheet,
-  Text,
-  View,
-  Platform,
-  StyleProp,
-  ViewStyle,
-  Animated,
-  Dimensions,
-  Easing,
-} from "react-native";
+import { TouchableOpacity, Text, View, Platform, Modal } from "react-native";
 import Snake_Head_V2 from "@/assets/images/Snake_Head_V2.svg";
 import PickupAppleRedV1 from "@/assets/images/Pickup_Apple_Red_V1.svg";
 import * as SecureStore from "expo-secure-store";
 import { arrowStyles, gridStyles, modalStyles, styles } from "./styles";
 import { GRID_SIZE_OPTIONS } from "@/constants/contants";
 import getRandomInt from "@/utils/getRandomInt";
+import { CELL_SIZE } from "@/constants/contants";
 
 function createGrid(rows: number, cols: number, value: number) {
   return Array.from({ length: rows }, () =>
@@ -50,7 +39,7 @@ function SnakeHead({ playerDirection }: { playerDirection: string }) {
         },
       ]}
     >
-      <Snake_Head_V2 width={25} height={25} />
+      <Snake_Head_V2 width={CELL_SIZE} height={CELL_SIZE} />
     </View>
   );
 }
@@ -58,7 +47,7 @@ function SnakeHead({ playerDirection }: { playerDirection: string }) {
 function Pickup() {
   return (
     <View>
-      <PickupAppleRedV1 width={25} height={25} />
+      <PickupAppleRedV1 width={CELL_SIZE} height={CELL_SIZE} />
     </View>
   );
 }
@@ -576,9 +565,10 @@ export default function HomeScreen() {
     onPress: () => void;
     speed: string;
   };
+
   function SpeedButton({ onPress, speed }: SpeedButton) {
     return (
-      <TouchableOpacity onPress={onPress} style={modalStyles.buttonContainer}>
+      <TouchableOpacity onPress={onPress} style={modalStyles.speedButton}>
         <Text style={modalStyles.buttonText}>{speed}</Text>
       </TouchableOpacity>
     );
@@ -629,28 +619,6 @@ export default function HomeScreen() {
     }
   }, []);
 
-  const moveAnimation = useRef(
-    new Animated.Value(Dimensions.get("window").height)
-  ).current;
-
-  const moveIn = () => {
-    Animated.timing(moveAnimation, {
-      toValue: 0,
-      duration: 300,
-      useNativeDriver: true,
-      easing: Easing.ease,
-    }).start();
-  };
-
-  const moveOut = () => {
-    Animated.timing(moveAnimation, {
-      toValue: Dimensions.get("window").height,
-      duration: 300,
-      useNativeDriver: true,
-      easing: Easing.ease,
-    }).start();
-  };
-
   function ResetButton({
     resetGame,
     message,
@@ -668,77 +636,91 @@ export default function HomeScreen() {
     );
   }
 
-  function MenuModal({
-    wrapperStyle,
-    moveOut,
+  const onModalOpen = () => {
+    setShowSettings(true);
+  };
+  const onModalClose = () => {
+    setShowSettings(false);
+  };
+
+  function SpeedSettings({
+    gameSpeed,
+    setGameSpeed,
   }: {
-    wrapperStyle: StyleProp<ViewStyle>;
-    moveOut: () => void;
+    gameSpeed: number;
+    setGameSpeed: (speed: number) => void;
   }) {
     return (
-      <View style={wrapperStyle}>
-        <Animated.View
-          style={[
-            modalStyles.container,
-            {
-              transform: [{ translateY: moveAnimation }],
-            },
-          ]}
-        >
-          <View style={modalStyles.headerContainer}>
-            <Text style={modalStyles.header}>Settings</Text>
-            <TouchableOpacity
-              onPress={() => {
-                moveOut();
-                setTimeout(() => {
-                  setShowSettings(false), 300;
-                });
-              }}
-              hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
-              style={modalStyles.closeButton}
-            >
-              <Text style={modalStyles.closeButtonText}>X</Text>
-            </TouchableOpacity>
-          </View>
-          <View style={modalStyles.speedContainer}>
-            <Text style={modalStyles.subHeader}>Set snake speed</Text>
-            <View style={modalStyles.speedButtonContainer}>
-              <SpeedButton onPress={() => setGameSpeed(450)} speed={"Slow"} />
-              <SpeedButton onPress={() => setGameSpeed(300)} speed={"Medium"} />
-              <SpeedButton onPress={() => setGameSpeed(200)} speed={"Fast"} />
-            </View>
-            <Text style={modalStyles.label}>
-              Current game speed: {intervalToText(gameSpeed)}
-            </Text>
-          </View>
-          <ResetButton resetGame={resetGame} message={"Reset Game"} />
-        </Animated.View>
+      <View style={modalStyles.speedContainer}>
+        <Text style={modalStyles.subHeader}>Set snake speed</Text>
+        <View style={modalStyles.speedButtonsContainer}>
+          <SpeedButton onPress={() => setGameSpeed(450)} speed={"Slow"} />
+          <SpeedButton onPress={() => setGameSpeed(300)} speed={"Medium"} />
+          <SpeedButton onPress={() => setGameSpeed(200)} speed={"Fast"} />
+        </View>
+        <Text style={modalStyles.label}>
+          Current game speed: {intervalToText(gameSpeed)}
+        </Text>
       </View>
+    );
+  }
+
+  type MenuModal = {
+    onClose: () => void;
+    visible: boolean;
+    gameSpeed: number;
+    setGameSpeed: (speed: number) => void;
+    resetGame: () => void;
+  };
+  function MenuModal({
+    onClose,
+    visible,
+    gameSpeed,
+    setGameSpeed,
+    resetGame,
+  }: MenuModal) {
+    return (
+      <Modal animationType={"slide"} transparent={true} visible={visible}>
+        <View style={modalStyles.wrapper}>
+          <View style={modalStyles.container}>
+            <View style={modalStyles.headerContainer}>
+              <Text style={modalStyles.header}>Settings</Text>
+              <TouchableOpacity
+                onPress={onClose}
+                hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
+                style={modalStyles.closeButton}
+              >
+                <Text style={modalStyles.closeButtonText}>X</Text>
+              </TouchableOpacity>
+            </View>
+            <SpeedSettings gameSpeed={gameSpeed} setGameSpeed={setGameSpeed} />
+            <ResetButton resetGame={resetGame} message={"Reset Game"} />
+          </View>
+        </View>
+      </Modal>
     );
   }
 
   return (
     <View style={styles.container}>
       <MenuModal
-        wrapperStyle={
-          showSettings ? modalStyles.wrapperOn : modalStyles.wrapperOff
-        }
-        moveOut={moveOut}
+        onClose={onModalClose}
+        visible={showSettings}
+        gameSpeed={gameSpeed}
+        setGameSpeed={setGameSpeed}
+        resetGame={resetGame}
       />
       <View style={styles.headerContainer}>
         <Text style={styles.header}>Score: {score}</Text>
         <TouchableOpacity
           style={styles.button}
           activeOpacity={0.7}
-          onPress={() => {
-            moveIn();
-            setShowSettings(!showSettings);
-          }}
+          onPress={onModalOpen}
         >
           <Text style={styles.buttonText}>⚙︎</Text>
         </TouchableOpacity>
       </View>
-      <Text style={styles.header}>High Score: {highScore}</Text>
+      {/* <Text style={styles.header}>High Score: {highScore}</Text> */}
       <View style={styles.grid}>
         <DisplayGrid
           playerLocations={playerLocations}

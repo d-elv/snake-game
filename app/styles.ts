@@ -10,16 +10,18 @@ export const styles = StyleSheet.create({
   },
   headerContainer: {
     justifyContent: "space-between",
+    marginHorizontal: "5%",
     alignItems: "center",
     flexDirection: "row",
   },
   header: {
-    fontSize: 42,
+    fontSize: 24,
     fontWeight: "bold",
     textAlign: "center",
   },
   button: {
     alignItems: "center",
+    marginBottom: 6,
     justifyContent: "center",
     borderWidth: 0,
     borderRadius: 16,
@@ -59,13 +61,12 @@ export const styles = StyleSheet.create({
     color: "red",
   },
   grid: {
-    display: "flex",
-    marginTop: 50,
+    marginTop: 5,
   },
 });
 
 export const modalStyles = StyleSheet.create({
-  wrapperOn: {
+  wrapper: {
     position: "absolute",
     top: 0,
     left: 0,
@@ -74,17 +75,6 @@ export const modalStyles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     zIndex: 1,
-  },
-  wrapperOff: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 1,
-    pointerEvents: "none",
   },
   container: {
     position: "relative",
@@ -127,7 +117,8 @@ export const modalStyles = StyleSheet.create({
     color: "rgb(233, 233, 233)",
     marginTop: 10,
   },
-  speedButtonContainer: {
+  speedButtonsContainer: {
+    width: "100%",
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
@@ -137,8 +128,8 @@ export const modalStyles = StyleSheet.create({
     marginTop: "auto",
     width: "80%",
   },
-  buttonContainer: {
-    width: "55%",
+  speedButton: {
+    width: "33%",
     height: 40,
     margin: 4,
     marginTop: 12,
@@ -149,7 +140,7 @@ export const modalStyles = StyleSheet.create({
     alignItems: "center",
   },
   buttonText: {
-    fontSize: 18,
+    fontSize: 20,
     color: "white",
   },
   label: {

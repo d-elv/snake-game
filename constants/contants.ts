@@ -4,4 +4,4 @@ export const GRID_SIZE_OPTIONS = {
   large: 16,
 };
 
-export const CELL_SIZE = 25;
+export const CELL_SIZE = 34;
