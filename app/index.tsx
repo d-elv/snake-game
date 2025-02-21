@@ -49,22 +49,12 @@ function SnakeHead({ playerDirection }: { playerDirection: string }) {
   return (
     <View
       style={[
-        gridStyles.snakeHead,
         {
           transform: [{ rotate: getRotation() }],
         },
       ]}
     >
       <Snake_Head_V2 width={25} height={25} />
-      {/* <Image
-        // source={Snake_Head_V2}
-        style={{
-          width: 25,
-          height: 25,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      /> */}
     </View>
   );
 }
@@ -73,15 +63,6 @@ function Pickup() {
   return (
     <View>
       <PickupAppleRedV1 width={25} height={25} />
-      {/* <Image
-        source={"../assets/images/Pickup_Apple_Red_V1.svg"}
-        style={{
-          width: 25,
-          height: 25,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      /> */}
     </View>
   );
 }
@@ -104,11 +85,7 @@ function DisplayGrid({
       rowIndex === playerLocations[0][0] &&
       colIndex === playerLocations[0][1]
     ) {
-      return (
-        <View key={`${rowIndex}-${colIndex}`} style={gridStyles.cell}>
-          <SnakeHead playerDirection={playerDirection} />
-        </View>
-      );
+      return <SnakeHead playerDirection={playerDirection} />;
     }
 
     // Matches body of snake (playerLocations that aren't the head)
@@ -128,7 +105,7 @@ function DisplayGrid({
     // Matches pickup location
     if (pickupLocation[0] === rowIndex && pickupLocation[1] === colIndex) {
       return (
-        <View key={`${rowIndex}-${colIndex}`} style={gridStyles.cell}>
+        <View key={`${rowIndex}-${colIndex}`}>
           <Pickup />
         </View>
       );
