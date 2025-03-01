@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { TouchableOpacity, Text, View, Platform, Modal } from "react-native";
 import Snake_Head_V2 from "@/assets/images/Snake_Head_V2.svg";
 import PickupAppleRedV1 from "@/assets/images/Pickup_Apple_Red_V1.svg";
@@ -158,62 +158,60 @@ type MenuModal = {
   gameSpeed: number;
   onSpeedChange: (speed: number) => void;
 };
-const MenuModal = React.memo(
-  ({ onClose, visible, resetGame, gameSpeed, onSpeedChange }: MenuModal) => {
-    function intervalToText(interval: number) {
-      switch (interval) {
-        case 450:
-          return "Slow";
-        case 300:
-          return "Medium";
-        case 200:
-          return "Fast";
-        default:
-          return "Medium";
-      }
+function MenuModal({
+  onClose,
+  visible,
+  resetGame,
+  gameSpeed,
+  onSpeedChange,
+}: MenuModal) {
+  function intervalToText(interval: number) {
+    switch (interval) {
+      case 450:
+        return "Slow";
+      case 300:
+        return "Medium";
+      case 200:
+        return "Fast";
+      default:
+        return "Medium";
     }
-    return (
-      <Modal animationType={"slide"} transparent={true} visible={visible}>
-        <View style={modalStyles.wrapper}>
-          <View style={modalStyles.container}>
-            <View style={modalStyles.headerContainer}>
-              <Text style={modalStyles.header}>Settings</Text>
-              <TouchableOpacity
-                onPress={onClose}
-                hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
-                style={modalStyles.closeButton}
-              >
-                <Text style={modalStyles.closeButtonText}>X</Text>
-              </TouchableOpacity>
-            </View>
-            <View style={modalStyles.speedContainer}>
-              <Text style={modalStyles.subHeader}>Set snake speed</Text>
-
-              <View style={modalStyles.speedButtonsContainer}>
-                <SpeedButton
-                  onPress={() => onSpeedChange(450)}
-                  speed={"Slow"}
-                />
-                <SpeedButton
-                  onPress={() => onSpeedChange(350)}
-                  speed={"Medium"}
-                />
-                <SpeedButton
-                  onPress={() => onSpeedChange(200)}
-                  speed={"Fast"}
-                />
-              </View>
-            </View>
-            <Text style={modalStyles.label}>
-              Current game speed: {intervalToText(gameSpeed)}
-            </Text>
-            <ResetButton resetGame={resetGame} message={"Reset Game"} />
-          </View>
-        </View>
-      </Modal>
-    );
   }
-);
+  return (
+    <Modal animationType={"slide"} transparent={true} visible={visible}>
+      <View style={modalStyles.wrapper}>
+        <View style={modalStyles.container}>
+          <View style={modalStyles.headerContainer}>
+            <Text style={modalStyles.header}>Settings</Text>
+            <TouchableOpacity
+              onPress={onClose}
+              hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
+              style={modalStyles.closeButton}
+            >
+              <Text style={modalStyles.closeButtonText}>X</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={modalStyles.speedContainer}>
+            <Text style={modalStyles.subHeader}>Set snake speed</Text>
+
+            <View style={modalStyles.speedButtonsContainer}>
+              <SpeedButton onPress={() => onSpeedChange(450)} speed={"Slow"} />
+              <SpeedButton
+                onPress={() => onSpeedChange(350)}
+                speed={"Medium"}
+              />
+              <SpeedButton onPress={() => onSpeedChange(200)} speed={"Fast"} />
+            </View>
+          </View>
+          <Text style={modalStyles.label}>
+            Current game speed: {intervalToText(gameSpeed)}
+          </Text>
+          <ResetButton resetGame={resetGame} message={"Reset Game"} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
 
 export default function HomeScreen() {
   const GRID = createGrid(
@@ -515,18 +513,18 @@ export default function HomeScreen() {
     }
   }, []);
 
-  const handleSpeedChange = useCallback((newSpeed: number) => {
+  const handleSpeedChange = (newSpeed: number) => {
     setTempGameSpeed(newSpeed);
-  }, []);
+  };
 
-  const onModalOpen = useCallback(() => {
+  const onModalOpen = () => {
     setTempGameSpeed(gameSpeed);
     setShowSettings(true);
-  }, [gameSpeed]);
-  const onModalClose = useCallback(() => {
+  };
+  const onModalClose = () => {
     setGameSpeed(tempGameSpeed);
     setShowSettings(false);
-  }, [tempGameSpeed]);
+  };
 
   return (
     <View style={styles.container}>
