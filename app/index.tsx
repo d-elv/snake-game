@@ -1,18 +1,23 @@
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { TouchableOpacity, Text, View, Platform, Modal } from "react-native";
 import Snake_Head_V2 from "@/assets/images/Snake_Head_V2.svg";
 import PickupAppleRedV1 from "@/assets/images/Pickup_Apple_Red_V1.svg";
 import * as SecureStore from "expo-secure-store";
 import { arrowStyles, gridStyles, modalStyles, styles } from "./styles";
 import { GRID_SIZE_OPTIONS } from "@/constants/contants";
-import getRandomInt from "@/utils/getRandomInt";
 import { CELL_SIZE } from "@/constants/contants";
-
-function createGrid(rows: number, cols: number, value: number) {
-  return Array.from({ length: rows }, () =>
-    Array.from({ length: cols }, () => value)
-  );
-}
+import {
+  createGrid,
+  generatePlayerStart,
+  generatePickup,
+  extendSnake,
+  movePlayer,
+  boundaryOrSnakeCheck,
+  getInitialGameSpeed,
+  storeGameSpeed,
+  getGameSpeedFromMemory,
+  commitHighScore,
+} from "@/utils/gameUtils";
 
 function SnakeHead({ playerDirection }: { playerDirection: string }) {
   const rotation = playerDirection || "right";
@@ -117,54 +122,98 @@ function DisplayGrid({
   );
 }
 
-function generatePlayerStart(GRID: number[][]): number[][] {
-  const head = [
-    getRandomInt(2, GRID.length - 1),
-    getRandomInt(2, GRID.length - 1),
-  ];
-  const middle = [head[0], head[1] - 1];
-  const tail = [middle[0], middle[1] - 1];
-  return [head, middle, tail];
+type SpeedButton = {
+  onPress: () => void;
+  speed: string;
+};
+function SpeedButton({ onPress, speed }: SpeedButton) {
+  return (
+    <TouchableOpacity onPress={onPress} style={modalStyles.speedButton}>
+      <Text style={modalStyles.buttonText}>{speed}</Text>
+    </TouchableOpacity>
+  );
 }
 
-function generatePickup(
-  GRID: number[][],
-  playerLocations: number[][]
-): number[] {
-  function createPickup(attempts = 0): number[] {
-    if (attempts > 10) {
-      throw new Error("Conflicting pickups generated over 10 times");
+function ResetButton({
+  resetGame,
+  message,
+}: {
+  resetGame: () => void;
+  message: string;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={() => resetGame()}
+      style={styles.buttonResetContainer}
+    >
+      <Text style={styles.resetText}>{message}</Text>
+    </TouchableOpacity>
+  );
+}
+
+type MenuModal = {
+  onClose: () => void;
+  visible: boolean;
+  resetGame: () => void;
+  gameSpeed: number;
+  onSpeedChange: (speed: number) => void;
+};
+const MenuModal = React.memo(
+  ({ onClose, visible, resetGame, gameSpeed, onSpeedChange }: MenuModal) => {
+    function intervalToText(interval: number) {
+      switch (interval) {
+        case 450:
+          return "Slow";
+        case 300:
+          return "Medium";
+        case 200:
+          return "Fast";
+        default:
+          return "Medium";
+      }
     }
+    return (
+      <Modal animationType={"slide"} transparent={true} visible={visible}>
+        <View style={modalStyles.wrapper}>
+          <View style={modalStyles.container}>
+            <View style={modalStyles.headerContainer}>
+              <Text style={modalStyles.header}>Settings</Text>
+              <TouchableOpacity
+                onPress={onClose}
+                hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
+                style={modalStyles.closeButton}
+              >
+                <Text style={modalStyles.closeButtonText}>X</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={modalStyles.speedContainer}>
+              <Text style={modalStyles.subHeader}>Set snake speed</Text>
 
-    const newPickup = [
-      getRandomInt(0, GRID.length - 1),
-      getRandomInt(0, GRID[0].length - 1),
-    ];
-
-    const hasConflict = playerLocations.filter((player) =>
-      player.every((number, index) => number === newPickup[index])
+              <View style={modalStyles.speedButtonsContainer}>
+                <SpeedButton
+                  onPress={() => onSpeedChange(450)}
+                  speed={"Slow"}
+                />
+                <SpeedButton
+                  onPress={() => onSpeedChange(350)}
+                  speed={"Medium"}
+                />
+                <SpeedButton
+                  onPress={() => onSpeedChange(200)}
+                  speed={"Fast"}
+                />
+              </View>
+            </View>
+            <Text style={modalStyles.label}>
+              Current game speed: {intervalToText(gameSpeed)}
+            </Text>
+            <ResetButton resetGame={resetGame} message={"Reset Game"} />
+          </View>
+        </View>
+      </Modal>
     );
-    return hasConflict.length ? createPickup(attempts + 1) : newPickup;
   }
-  return createPickup();
-}
-
-function extendSnake(
-  playerLocations: number[][],
-  previousLastSegment: number[]
-) {
-  const playerCopy = [...playerLocations];
-  playerCopy.push(previousLastSegment);
-  return playerCopy;
-}
-
-function getInitialGameSpeed() {
-  if (Platform.OS === "web") {
-    const storedSpeed = localStorage.getItem("Game_Speed");
-    return storedSpeed ? Number(JSON.parse(storedSpeed)) : 350;
-  }
-  return 350;
-}
+);
 
 export default function HomeScreen() {
   const GRID = createGrid(
@@ -180,6 +229,9 @@ export default function HomeScreen() {
   );
   const [playerDirection, setPlayerDirection] = useState<string>("");
   const [showSettings, setShowSettings] = useState(false);
+  const [gameSpeed, setGameSpeed] = useState(getInitialGameSpeed());
+  const [tempGameSpeed, setTempGameSpeed] = useState(gameSpeed);
+  const pendingSpeedRef = useRef(null);
   const inputQueue = useRef<string[]>([]);
   const isProcessingMove = useRef(false);
   const lastInputTime = useRef(Date.now());
@@ -187,7 +239,6 @@ export default function HomeScreen() {
   const [score, setScore] = useState(0);
   const [highScore, setHighScore] = useState(0);
   const maxScore = GRID.length * GRID[0].length * 50;
-  const [gameSpeed, setGameSpeed] = useState(getInitialGameSpeed);
 
   const invalidMoves = {
     up: "down",
@@ -202,37 +253,6 @@ export default function HomeScreen() {
     setPlayerDirection("");
     setScore(0);
     setIsGameOver(false);
-  }
-
-  function movePlayer(previousLocation: number[][], instruction: string) {
-    let locationCopy: number[][] = [...previousLocation];
-    let snakeLength: number = locationCopy.length;
-
-    function rotateSnakeArray(locationCopy: number[][]) {
-      let row = snakeLength - 1;
-
-      while (row > 0) {
-        const previousSegment = locationCopy[row - 1].slice();
-        locationCopy[row] = previousSegment;
-        row--;
-      }
-      switch (instruction) {
-        case "up":
-          locationCopy[0][0] = locationCopy[0][0] - 1;
-          break;
-        case "right":
-          locationCopy[0][1] = locationCopy[0][1] + 1;
-          break;
-        case "down":
-          locationCopy[0][0] = locationCopy[0][0] + 1;
-          break;
-        case "left":
-          locationCopy[0][1] = locationCopy[0][1] - 1;
-          break;
-      }
-    }
-    rotateSnakeArray(locationCopy);
-    return locationCopy;
   }
 
   function checkForPickup(
@@ -254,56 +274,13 @@ export default function HomeScreen() {
     setPlayerLocations(newPlayerLocations);
   }
 
-  function boundaryOrSnakeCheck(
-    playerLocation: number[][],
-    playerDirection: string
-  ): boolean {
-    const snakeOverlap = playerLocation.filter(
-      (segment) =>
-        segment[0] === playerLocation[0][0] &&
-        segment[1] === playerLocation[0][1]
-    );
-
-    if (snakeOverlap.length > 1) {
-      // Snake crossed over itself - game over
-      return true;
-    }
-    switch (playerDirection) {
-      case "up":
-        if (playerLocation[0][0] - 1 === -1) {
-          return true;
-        }
-        break;
-      case "right":
-        if (playerLocation[0][1] + 1 === GRID[0].length) {
-          return true;
-        }
-        break;
-      case "down":
-        if (playerLocation[0][0] + 1 === GRID.length) {
-          return true;
-        }
-        break;
-      case "left":
-        if (playerLocation[0][1] - 1 === -1) {
-          return true;
-        }
-        break;
-    }
-    return false;
-  }
-
   useEffect(() => {
-    async function commitHighScore<T>(key: string, value: T): Promise<void> {
-      if (Platform.OS === "web") {
-        localStorage.setItem(key, JSON.stringify(value));
-      } else {
-        await SecureStore.setItemAsync(key, JSON.stringify(value));
+    async function updateHighScore() {
+      if (score > highScore) {
+        commitHighScore("High_Score", score);
       }
     }
-    if (score > highScore) {
-      commitHighScore("High_Score", score);
-    }
+    updateHighScore();
   }, [highScore, score]);
 
   useEffect(() => {
@@ -369,7 +346,8 @@ export default function HomeScreen() {
 
           const boundaryOrSnakeImpact = boundaryOrSnakeCheck(
             playerLocations,
-            nextDirection
+            nextDirection,
+            GRID
           );
 
           if (boundaryOrSnakeImpact) {
@@ -387,7 +365,8 @@ export default function HomeScreen() {
         } else if (playerDirection) {
           const boundaryOrSnakeImpact = boundaryOrSnakeCheck(
             playerLocations,
-            playerDirection
+            playerDirection,
+            GRID
           );
 
           if (boundaryOrSnakeImpact) {
@@ -418,54 +397,6 @@ export default function HomeScreen() {
     score,
     highScore,
   ]);
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      const invalidMoves = {
-        up: "down",
-        right: "left",
-        down: "up",
-        left: "right",
-      };
-
-      let newDirection = "";
-      switch (event.key) {
-        case "ArrowUp":
-          newDirection = "up";
-          break;
-        case "ArrowRight":
-          newDirection = "right";
-          break;
-        case "ArrowDown":
-          newDirection = "down";
-          break;
-        case "ArrowLeft":
-          newDirection = "left";
-          break;
-        default:
-          return;
-      }
-
-      // Disallows moving in the opposite direction
-      if (
-        invalidMoves[newDirection as keyof typeof invalidMoves] ===
-        playerDirection
-      ) {
-        return;
-      }
-
-      // if (!playerDirection) {
-      //   setPlayerDirection(newDirection);
-      // } else {
-      //   nextDirection.current = newDirection;
-      // }
-    }
-
-    // window.addEventListener("keydown", handleKeyDown);
-    // return () => {
-    //   window.removeEventListener("keydown", handleKeyDown);
-    // };
-  }, [playerDirection]);
 
   function ArrowKeys() {
     const [activeButton, setActiveButton] = useState<string | null>(null);
@@ -561,154 +492,50 @@ export default function HomeScreen() {
     );
   }
 
-  type SpeedButton = {
-    onPress: () => void;
-    speed: string;
-  };
-
-  function SpeedButton({ onPress, speed }: SpeedButton) {
-    return (
-      <TouchableOpacity onPress={onPress} style={modalStyles.speedButton}>
-        <Text style={modalStyles.buttonText}>{speed}</Text>
-      </TouchableOpacity>
-    );
-  }
-
-  function intervalToText(interval: number) {
-    switch (interval) {
-      case 450:
-        return "Slow";
-      case 300:
-        return "Medium";
-      case 200:
-        return "Fast";
-      default:
-        return "Medium";
-    }
-  }
-
   useEffect(() => {
-    async function storeGameSpeed<T>(key: string, value: T): Promise<void> {
-      if (Platform.OS === "web") {
-        localStorage.setItem(key, JSON.stringify(value));
-      } else {
-        await SecureStore.setItemAsync(key, JSON.stringify(value));
+    async function saveGameSpeed() {
+      if (gameSpeed) {
+        storeGameSpeed("Game_Speed", gameSpeed);
       }
     }
-    if (gameSpeed) {
-      storeGameSpeed("Game_Speed", gameSpeed);
-    }
+    saveGameSpeed();
   }, [gameSpeed]);
 
   useEffect(() => {
-    async function getGameSpeed() {
-      async function getGameSpeedFromMemory<T>(key: string): Promise<T | null> {
-        if (Platform.OS === "web") {
-          const item = localStorage.getItem(key);
-          return item ? (JSON.parse(item) as T) : null;
+    async function loadGameSpeed() {
+      if (Platform.OS !== "web") {
+        const storedGameSpeed = await getGameSpeedFromMemory("Game_Speed");
+        if (storedGameSpeed) {
+          setGameSpeed(Number(storedGameSpeed));
         }
-        return null;
-      }
-      const storedGameSpeed = await getGameSpeedFromMemory("Game_Speed");
-      if (storedGameSpeed && Platform.OS !== "web") {
-        setGameSpeed(Number(storedGameSpeed));
       }
     }
     if (Platform.OS !== "web") {
-      getGameSpeed();
+      loadGameSpeed();
     }
   }, []);
 
-  function ResetButton({
-    resetGame,
-    message,
-  }: {
-    resetGame: () => void;
-    message: string;
-  }) {
-    return (
-      <TouchableOpacity
-        onPress={() => resetGame()}
-        style={styles.buttonResetContainer}
-      >
-        <Text style={styles.resetText}>{message}</Text>
-      </TouchableOpacity>
-    );
-  }
+  const handleSpeedChange = useCallback((newSpeed: number) => {
+    setTempGameSpeed(newSpeed);
+  }, []);
 
-  const onModalOpen = () => {
+  const onModalOpen = useCallback(() => {
+    setTempGameSpeed(gameSpeed);
     setShowSettings(true);
-  };
-  const onModalClose = () => {
+  }, [gameSpeed]);
+  const onModalClose = useCallback(() => {
+    setGameSpeed(tempGameSpeed);
     setShowSettings(false);
-  };
-
-  function SpeedSettings({
-    gameSpeed,
-    setGameSpeed,
-  }: {
-    gameSpeed: number;
-    setGameSpeed: (speed: number) => void;
-  }) {
-    return (
-      <View style={modalStyles.speedContainer}>
-        <Text style={modalStyles.subHeader}>Set snake speed</Text>
-        <View style={modalStyles.speedButtonsContainer}>
-          <SpeedButton onPress={() => setGameSpeed(450)} speed={"Slow"} />
-          <SpeedButton onPress={() => setGameSpeed(300)} speed={"Medium"} />
-          <SpeedButton onPress={() => setGameSpeed(200)} speed={"Fast"} />
-        </View>
-        <Text style={modalStyles.label}>
-          Current game speed: {intervalToText(gameSpeed)}
-        </Text>
-      </View>
-    );
-  }
-
-  type MenuModal = {
-    onClose: () => void;
-    visible: boolean;
-    gameSpeed: number;
-    setGameSpeed: (speed: number) => void;
-    resetGame: () => void;
-  };
-  function MenuModal({
-    onClose,
-    visible,
-    gameSpeed,
-    setGameSpeed,
-    resetGame,
-  }: MenuModal) {
-    return (
-      <Modal animationType={"slide"} transparent={true} visible={visible}>
-        <View style={modalStyles.wrapper}>
-          <View style={modalStyles.container}>
-            <View style={modalStyles.headerContainer}>
-              <Text style={modalStyles.header}>Settings</Text>
-              <TouchableOpacity
-                onPress={onClose}
-                hitSlop={{ top: 5, right: 5, bottom: 5, left: 5 }}
-                style={modalStyles.closeButton}
-              >
-                <Text style={modalStyles.closeButtonText}>X</Text>
-              </TouchableOpacity>
-            </View>
-            <SpeedSettings gameSpeed={gameSpeed} setGameSpeed={setGameSpeed} />
-            <ResetButton resetGame={resetGame} message={"Reset Game"} />
-          </View>
-        </View>
-      </Modal>
-    );
-  }
+  }, [tempGameSpeed]);
 
   return (
     <View style={styles.container}>
       <MenuModal
         onClose={onModalClose}
         visible={showSettings}
-        gameSpeed={gameSpeed}
-        setGameSpeed={setGameSpeed}
         resetGame={resetGame}
+        gameSpeed={tempGameSpeed}
+        onSpeedChange={handleSpeedChange}
       />
       <View style={styles.headerContainer}>
         <Text style={styles.header}>Score: {score}</Text>
@@ -720,7 +547,6 @@ export default function HomeScreen() {
           <Text style={styles.buttonText}>⚙︎</Text>
         </TouchableOpacity>
       </View>
-      {/* <Text style={styles.header}>High Score: {highScore}</Text> */}
       <View style={styles.grid}>
         <DisplayGrid
           playerLocations={playerLocations}

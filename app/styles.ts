@@ -172,7 +172,7 @@ export const arrowStyles = StyleSheet.create({
     transform: [{ scale: 1 }],
   },
   activeButton: {
-    backgroundColor: "rgba(30, 189, 50, 0.8)",
+    backgroundColor: "rgba(9, 129, 25, 0.8)",
     transform: [{ scale: 1.1 }],
   },
   upArrow: {
