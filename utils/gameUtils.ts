@@ -154,3 +154,15 @@ export async function commitHighScore<T>(key: string, value: T): Promise<void> {
     await SecureStore.setItemAsync(key, JSON.stringify(value));
   }
 }
+
+export async function getHighScoreFromMemory<T>(
+  key: string
+): Promise<T | null> {
+  if (Platform.OS === "web") {
+    const item = localStorage.getItem(key);
+    return item ? (JSON.parse(item) as T) : null;
+  } else {
+    let item = await SecureStore.getItemAsync(key);
+    return item ? (JSON.parse(item) as T) : null;
+  }
+}

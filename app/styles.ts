@@ -30,7 +30,7 @@ export const styles = StyleSheet.create({
     color: "rgb(66, 66, 66)",
     fontSize: 64,
   },
-  buttonResetContainer: {
+  resetButtonContainer: {
     marginTop: "auto",
     marginBottom: "5%",
     marginHorizontal: "auto",
@@ -49,6 +49,14 @@ export const styles = StyleSheet.create({
     color: "white",
     textAlignVertical: "center",
     textAlign: "center",
+  },
+  highScoreText: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "black",
+    textAlignVertical: "center",
+    textAlign: "center",
+    marginBottom: 6,
   },
   gameOverContainer: {
     justifyContent: "center",
@@ -172,8 +180,10 @@ export const arrowStyles = StyleSheet.create({
     transform: [{ scale: 1 }],
   },
   activeButton: {
-    backgroundColor: "rgba(9, 129, 25, 0.8)",
     transform: [{ scale: 1.1 }],
+  },
+  activeDirection: {
+    backgroundColor: "rgba(8, 125, 23, 0.9)",
   },
   upArrow: {
     borderWidth: 1,

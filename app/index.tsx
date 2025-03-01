@@ -3,7 +3,7 @@ import { TouchableOpacity, Text, View, Platform, Modal } from "react-native";
 import Snake_Head_V2 from "@/assets/images/Snake_Head_V2.svg";
 import PickupAppleRedV1 from "@/assets/images/Pickup_Apple_Red_V1.svg";
 import * as SecureStore from "expo-secure-store";
-import { arrowStyles, gridStyles, modalStyles, styles } from "./styles";
+import { gridStyles, modalStyles, styles } from "./styles";
 import { GRID_SIZE_OPTIONS } from "@/constants/contants";
 import { CELL_SIZE } from "@/constants/contants";
 import {
@@ -17,7 +17,9 @@ import {
   storeGameSpeed,
   getGameSpeedFromMemory,
   commitHighScore,
+  getHighScoreFromMemory,
 } from "@/utils/gameUtils";
+import { ArrowKeys } from "@/components/ArrowKeys";
 
 function SnakeHead({ playerDirection }: { playerDirection: string }) {
   const rotation = playerDirection || "right";
@@ -144,7 +146,7 @@ function ResetButton({
   return (
     <TouchableOpacity
       onPress={() => resetGame()}
-      style={styles.buttonResetContainer}
+      style={styles.resetButtonContainer}
     >
       <Text style={styles.resetText}>{message}</Text>
     </TouchableOpacity>
@@ -283,15 +285,6 @@ export default function HomeScreen() {
 
   useEffect(() => {
     async function getHighScore() {
-      async function getHighScoreFromMemory<T>(key: string): Promise<T | null> {
-        if (Platform.OS === "web") {
-          const item = localStorage.getItem(key);
-          return item ? (JSON.parse(item) as T) : null;
-        } else {
-          let item = await SecureStore.getItemAsync(key);
-          return item ? (JSON.parse(item) as T) : null;
-        }
-      }
       const storedHighScore = await getHighScoreFromMemory("High_Score");
       if (storedHighScore) {
         setHighScore(Number(storedHighScore));
@@ -396,100 +389,6 @@ export default function HomeScreen() {
     highScore,
   ]);
 
-  function ArrowKeys() {
-    const [activeButton, setActiveButton] = useState<string | null>(null);
-    function handleButtonPress(direction: string) {
-      let newDirection = "";
-      switch (direction) {
-        case "ArrowUp":
-          newDirection = "up";
-          break;
-        case "ArrowRight":
-          newDirection = "right";
-          break;
-        case "ArrowDown":
-          newDirection = "down";
-          break;
-        case "ArrowLeft":
-          newDirection = "left";
-          break;
-        default:
-          return;
-      }
-
-      handleDirectionChange(newDirection);
-    }
-
-    return (
-      <View style={arrowStyles.container}>
-        <View style={arrowStyles.topRow}>
-          <TouchableOpacity
-            style={[
-              arrowStyles.button,
-              activeButton === "ArrowUp" && arrowStyles.activeButton,
-            ]}
-            onPressIn={() => {
-              handleButtonPress("ArrowUp");
-              setActiveButton("ArrowUp");
-            }}
-            onPressOut={() => setActiveButton(null)}
-            activeOpacity={0.7}
-            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
-          >
-            <View style={arrowStyles.upArrow} />
-          </TouchableOpacity>
-        </View>
-        <View style={arrowStyles.bottomRow}>
-          <TouchableOpacity
-            style={[
-              arrowStyles.button,
-              activeButton === "ArrowLeft" && arrowStyles.activeButton,
-            ]}
-            onPressIn={() => {
-              handleButtonPress("ArrowLeft");
-              setActiveButton("ArrowLeft");
-            }}
-            onPressOut={() => setActiveButton(null)}
-            activeOpacity={0.7}
-            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
-          >
-            <View style={arrowStyles.leftArrow} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              arrowStyles.button,
-              activeButton === "ArrowDown" && arrowStyles.activeButton,
-            ]}
-            onPressIn={() => {
-              handleButtonPress("ArrowDown");
-              setActiveButton("ArrowDown");
-            }}
-            onPressOut={() => setActiveButton(null)}
-            activeOpacity={0.7}
-            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
-          >
-            <View style={arrowStyles.downArrow} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              arrowStyles.button,
-              activeButton === "ArrowRight" && arrowStyles.activeButton,
-            ]}
-            onPressIn={() => {
-              handleButtonPress("ArrowRight");
-              setActiveButton("ArrowRight");
-            }}
-            onPressOut={() => setActiveButton(null)}
-            activeOpacity={0.7}
-            hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
-          >
-            <View style={arrowStyles.rightArrow} />
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
   useEffect(() => {
     async function saveGameSpeed() {
       if (gameSpeed) {
@@ -525,7 +424,6 @@ export default function HomeScreen() {
     setGameSpeed(tempGameSpeed);
     setShowSettings(false);
   };
-
   return (
     <View style={styles.container}>
       <MenuModal
@@ -555,11 +453,17 @@ export default function HomeScreen() {
         {isGameOver && (
           <View style={styles.gameOverContainer}>
             <Text style={styles.gameOverText}>Game Over</Text>
+            <Text style={styles.highScoreText}>
+              Your high score is {highScore}!
+            </Text>
             <ResetButton resetGame={resetGame} message={"Try again?"} />
           </View>
         )}
       </View>
-      <ArrowKeys />
+      <ArrowKeys
+        handleDirectionChange={handleDirectionChange}
+        playerDirection={playerDirection}
+      />
     </View>
   );
 }
